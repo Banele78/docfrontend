@@ -299,7 +299,7 @@ export default function DocumentCompareMVP() {
             </div>
             <div className="max-h-80 overflow-auto rounded-2xl border border-slate-200 bg-slate-50 p-4 text-xs font-mono text-slate-600">
               <pre className="whitespace-pre-wrap">
-                {parsedData.rawText || "No text extracted yet."}
+                {parsedData?.rawText || rawText || "No text extracted yet."}
               </pre>
             </div>
           </div>
