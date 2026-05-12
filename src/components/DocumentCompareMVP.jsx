@@ -58,7 +58,7 @@ export default function DocumentCompareMVP() {
       formData.append("file", file);
 
       const response = await axios.post(
-        "https://7d78-105-214-62-39.ngrok-free.app/api/invoices/parse",
+        "https://baa1-105-214-0-210.ngrok-free.app/api/invoices/parse",
         formData,
         {
           headers: {
