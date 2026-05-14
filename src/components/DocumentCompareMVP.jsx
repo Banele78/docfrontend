@@ -14,9 +14,10 @@ import * as pdfjsLib from "pdfjs-dist";
 import workerSrc from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import axios from "axios";
 
+// Configure PDF.js worker
 pdfjsLib.GlobalWorkerOptions.workerSrc = workerSrc;
 
-const extractPdfText = async (file) => {
+async function extractPdfText(file) {
   const arrayBuffer = await file.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
   let fullText = "";
@@ -29,7 +30,7 @@ const extractPdfText = async (file) => {
   }
 
   return fullText;
-};
+}
 
 export default function DocumentCompareMVP() {
   const [fileName, setFileName] = useState("");
@@ -74,6 +75,27 @@ export default function DocumentCompareMVP() {
     } finally {
       setLoading(false);
     }
+  };
+
+  // Helper function to get service fees total
+  const getServiceFeesTotal = () => {
+    if (!parsedData?.serviceFees) return null;
+    if (typeof parsedData.serviceFees === "object") {
+      return parsedData.serviceFees.total;
+    }
+    return parsedData.serviceFees;
+  };
+
+  // Helper function to get service fees items
+  const getServiceFeesItems = () => {
+    if (!parsedData?.serviceFees) return [];
+    if (
+      typeof parsedData.serviceFees === "object" &&
+      parsedData.serviceFees.items
+    ) {
+      return parsedData.serviceFees.items;
+    }
+    return [];
   };
 
   return (
@@ -199,17 +221,57 @@ export default function DocumentCompareMVP() {
                 color="emerald"
               />
 
-              {/* Service Fees */}
-              <FieldCard
-                icon={<DollarSign className="h-5 w-5" />}
-                label="Service Fees"
-                value={
-                  parsedData.serviceFees
-                    ? `${parsedData.currency || ""} ${parsedData.serviceFees}`
-                    : null
-                }
-                color="amber"
-              />
+              {/* Service Fees - Now showing breakdown directly */}
+              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 transition-all hover:shadow-md">
+                <div className="flex items-center gap-2 mb-3">
+                  <div className="text-amber-600">
+                    <DollarSign className="h-5 w-5" />
+                  </div>
+                  <div className="text-xs font-medium text-slate-500 uppercase tracking-wide">
+                    Service Fees
+                  </div>
+                </div>
+
+                {/* Total Amount */}
+                <div className="text-base font-semibold text-slate-900 mb-3">
+                  Total:{" "}
+                  {getServiceFeesTotal()
+                    ? `${parsedData.currency || ""} ${getServiceFeesTotal()}`
+                    : "—"}
+                </div>
+
+                {/* Breakdown of individual fees */}
+                {getServiceFeesItems().length > 0 && (
+                  <div className="space-y-2 border-t border-amber-200 pt-3">
+                    <div className="text-xs font-medium text-slate-600 mb-2">
+                      Breakdown:
+                    </div>
+                    {getServiceFeesItems().map((fee, index) => (
+                      <div key={index} className="text-xs">
+                        <div className="flex justify-between items-start gap-2">
+                          <span className="text-slate-700 flex-1">
+                            {fee.description}
+                          </span>
+                          <span className="text-amber-700 font-medium whitespace-nowrap">
+                            {parsedData.currency} {fee.amount}
+                          </span>
+                        </div>
+                        {fee.traveller &&
+                          fee.traveller !== parsedData.travellerName && (
+                            <div className="text-slate-500 text-xs mt-0.5">
+                              👤 {fee.traveller}
+                            </div>
+                          )}
+                        {fee.date && (
+                          <div className="text-slate-400 text-xs mt-0.5">
+                            📅 {fee.date}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
 
               {/* Total Amount */}
               <FieldCard
@@ -227,7 +289,7 @@ export default function DocumentCompareMVP() {
 
             {/* Summary Section */}
             {(parsedData.baseAmount ||
-              parsedData.serviceFees ||
+              getServiceFeesTotal() ||
               parsedData.totalAmount) && (
               <div className="mt-6 rounded-2xl bg-gradient-to-r from-slate-50 to-slate-100 p-4">
                 <h3 className="mb-3 text-sm font-semibold text-slate-700">
@@ -242,15 +304,38 @@ export default function DocumentCompareMVP() {
                       </span>
                     </div>
                   )}
-                  {parsedData.serviceFees && (
+
+                  {/* Show individual fee breakdown in summary */}
+                  {getServiceFeesItems().length > 0 && (
+                    <div className="pl-4 space-y-1">
+                      {getServiceFeesItems().map((fee, index) => (
+                        <div
+                          key={index}
+                          className="flex justify-between text-xs"
+                        >
+                          <span className="text-slate-500">
+                            └ {fee.description}
+                          </span>
+                          <span className="text-slate-600">
+                            {parsedData.currency} {fee.amount}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {getServiceFeesTotal() && (
                     <div className="flex justify-between">
-                      <span className="text-slate-600">Service Fees:</span>
+                      <span className="text-slate-600">
+                        Service Fees Total:
+                      </span>
                       <span className="font-medium">
-                        {parsedData.currency} {parsedData.serviceFees}
+                        {parsedData.currency} {getServiceFeesTotal()}
                       </span>
                     </div>
                   )}
-                  {parsedData.baseAmount && parsedData.serviceFees && (
+
+                  {parsedData.baseAmount && getServiceFeesTotal() && (
                     <div className="flex justify-between border-t border-slate-200 pt-2">
                       <span className="font-semibold text-slate-700">
                         Calculated Total:
@@ -259,11 +344,12 @@ export default function DocumentCompareMVP() {
                         {parsedData.currency}{" "}
                         {(
                           parseFloat(parsedData.baseAmount) +
-                          parseFloat(parsedData.serviceFees)
+                          parseFloat(getServiceFeesTotal())
                         ).toFixed(2)}
                       </span>
                     </div>
                   )}
+
                   {parsedData.totalAmount && (
                     <div className="flex justify-between border-t border-slate-200 pt-2">
                       <span className="font-bold text-slate-900">
